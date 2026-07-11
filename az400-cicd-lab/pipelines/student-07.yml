@@ -1,0 +1,103 @@
+trigger:
+  branches:
+    include:
+      - feature/student-07
+
+pr: none
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - checkout: self
+
+  - script: |
+      set -e
+
+      echo "Validando archivos obligatorios..."
+
+      archivos=(
+        "site/index.html"
+        "site/css/styles.css"
+        "site/js/app.js"
+        "site/components/student-07.html"
+      )
+
+      for archivo in "${archivos[@]}"; do
+        if [ ! -f "$archivo" ]; then
+          echo "ERROR: No se encontró el archivo $archivo."
+          exit 1
+        fi
+
+        if [ ! -s "$archivo" ]; then
+          echo "ERROR: El archivo $archivo está vacío."
+          exit 1
+        fi
+
+        echo "OK: $archivo existe y no está vacío."
+      done
+    displayName: "Validar archivos obligatorios"
+
+  - script: |
+      set -e
+
+      COMPONENTE="site/components/student-07.html"
+
+      echo "Validando componente student-07..."
+
+      ARTICLE_APERTURA=$(grep -oi "<article[^>]*>" "$COMPONENTE" | wc -l)
+      ARTICLE_CIERRE=$(grep -oi "</article>" "$COMPONENTE" | wc -l)
+
+      if [ "$ARTICLE_APERTURA" -ne 1 ]; then
+        echo "ERROR: El componente debe contener exactamente un elemento article."
+        exit 1
+      fi
+
+      if [ "$ARTICLE_CIERRE" -ne 1 ]; then
+        echo "ERROR: El componente no contiene correctamente el cierre de article."
+        exit 1
+      fi
+
+      if ! grep -Eqi "<h2[^>]*>" "$COMPONENTE"; then
+        echo "ERROR: El componente no contiene un título h2."
+        exit 1
+      fi
+
+      if ! grep -Eqi "</h2>" "$COMPONENTE"; then
+        echo "ERROR: El componente no contiene el cierre h2."
+        exit 1
+      fi
+
+      if ! grep -Eqi "<p[^>]*>" "$COMPONENTE"; then
+        echo "ERROR: El componente no contiene un párrafo."
+        exit 1
+      fi
+
+      if ! grep -qi "student-07" "$COMPONENTE"; then
+        echo "ERROR: El identificador no corresponde al estudiante."
+        exit 1
+      fi
+
+      if grep -Eqi "<script[^>]*>" "$COMPONENTE"; then
+        echo "ERROR: El componente contiene una etiqueta script."
+        exit 1
+      fi
+
+      echo "Todas las validaciones fueron exitosas."
+    displayName: "Validar componente student-07"
+
+  - task: ArchiveFiles@2
+    displayName: "Crear archivo ZIP"
+    inputs:
+      rootFolderOrFile: "$(Build.SourcesDirectory)/site"
+      includeRootFolder: false
+      archiveType: zip
+      archiveFile: "$(Build.ArtifactStagingDirectory)/sitio-web-student-07.zip"
+      replaceExistingArchive: true
+
+  - task: PublishPipelineArtifact@1
+    displayName: "Publicar artefacto"
+    inputs:
+      targetPath: "$(Build.ArtifactStagingDirectory)/sitio-web-student-07.zip"
+      artifact: sitio-web-student-07
+      publishLocation: pipeline
